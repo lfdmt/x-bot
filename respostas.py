@@ -517,6 +517,24 @@ def atender_virais(db):
             tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Não saiu nenhum tweet bom. Mande /viral de novo.")
 
 
+def atender_frases(db):
+    from gerador import gerar_frases
+    from telegram_bot import enviar_pendentes
+
+    for p in db.table("bot_estado").select("*").like("chave", "pedido_frase:%").execute().data:
+        db.table("bot_estado").delete().eq("chave", p["chave"]).execute()
+        try:
+            ids = gerar_frases(db, p["valor"].strip())
+        except Exception as e:
+            tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Falha ao escrever as frases: {e}")
+            continue
+        if ids:
+            tg("sendMessage", chat_id=CHAT_ID, text=f"✅ {len(ids)} frases de impacto 👇")
+            enviar_pendentes(db)
+        else:
+            tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Não saiu nenhuma frase boa. Mande /frase de novo.")
+
+
 def atender_posts(db):
     """/post: o ranking do jeito do LinkedIn, 10 matérias com nota e pilar. Você toca no número e eu escrevo."""
     from gerador import contexto_recente, curar, fontes_recentes, ranking
@@ -644,6 +662,7 @@ def main():
         tem = bool(pendentes or pedidos_de_tweet(db) or
                    db.table("bot_estado").select("chave").like("chave", "pedido_a%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_viral:%").execute().data or
+                   db.table("bot_estado").select("chave").like("chave", "pedido_frase:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_thread:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_post:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_rank:%").execute().data)
@@ -657,6 +676,7 @@ def main():
     atender_assuntos(db)
     atender_pedidos_de_tweet(db)
     atender_virais(db)
+    atender_frases(db)
     atender_threads(db)
     atender_posts(db)
     atender_ranking(db)

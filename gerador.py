@@ -363,6 +363,52 @@ def gerar_virais(db, conversa: str, tema: str = "", quantos: int = 3) -> list[in
     return ids
 
 
+def sistema_frases() -> str:
+    return (
+        "You write short standalone quotes for the personal X account described below. Read who he is and how he sounds.\n\n"
+        f"<reference>\n{REFERENCIA_VIRAL.read_text(encoding='utf-8')}\n</reference>\n\n"
+        "What to write: original one-liners about life, entrepreneurship, innovation, work and hustle culture, "
+        "the kind people screenshot and repost. Each one stands alone, with no news, no context and no link.\n"
+        "Rules:\n"
+        "- Brazilian Portuguese, at most 140 characters, most under 100. One or two short lines.\n"
+        "- Original. Never quote or paraphrase a famous person and never attribute the line to anyone.\n"
+        "- A real point of view from someone who built companies and saw the market from the inside: a "
+        "contrast, a tension or an uncomfortable truth. Hustle culture can be praised or questioned, with nuance.\n"
+        "- Concrete words over abstractions. No motivational clichés ('acredite nos seus sonhos', 'nunca desista', "
+        "'o sucesso é uma jornada'), no coach tone, no lecture.\n"
+        "- No hashtags, no emoji, no quotation marks around the line.\n"
+        "- Never use hyphens as punctuation and never the 'não é X, é Y' construction or its variations.\n"
+        "- Standard capitalization, no final period.\n"
+        "- tema is a 1 to 2 word label in Portuguese (e.g. 'Vida', 'Empreender', 'Inovação', 'Hustle')."
+    )
+
+
+def gerar_frases(db, tema: str = "", quantas: int = 5) -> list[int]:
+    """Frases de impacto curtas (vida, empreendedorismo, inovação, hustle). Devolve os ids dos rascunhos."""
+    ja = [r["texto"] for r in db.table("rascunhos").select("texto").like("link", "frase:%")
+          .order("id", desc=True).limit(40).execute().data]
+    pedido = (
+        (f"Theme requested by the account owner: \"{tema}\". All lines must be about it.\n\n" if tema else
+         "Mix the themes: life, entrepreneurship, innovation and hustle culture, one line per idea.\n\n") +
+        "Lines already written, do not repeat or rephrase them:\n" + ("\n".join(f"- {t}" for t in ja) or "(none)") +
+        f"\n\nWrite {quantas} lines, each with a different idea."
+    )
+    saida = claude_json(pedido, sistema_frases(), SCHEMA_VIRAIS) or {}
+    ids = []
+    for t in saida.get("tweets", [])[:quantas]:
+        from respostas import casual
+        texto = casual(t["tweet"].strip().strip('"“”'))
+        if not texto or len(texto) > 160:
+            continue
+        linha = db.table("rascunhos").insert({
+            "texto": texto, "link": f"frase: {t['tema']}", "status": "pendente",
+            "midia_tipo": None, "midia_urls": None,
+        }).execute().data
+        if linha:
+            ids.append(linha[0]["id"])
+    return ids
+
+
 SCHEMA_THREADS = {
     "type": "object",
     "properties": {

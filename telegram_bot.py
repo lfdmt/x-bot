@@ -188,6 +188,8 @@ AJUDA = ("Comandos:\n"
          "• /investidor: 3 rascunhos das matérias mais quentes agora\n"
          "• /viral: 3 comentários seus sobre notícias do dia (política, geopolítica, mercado, inovação)"
          ". /viral seguido de um tema foca nele\n"
+         "• /frase: 5 frases de impacto curtas sobre vida, empreendedorismo, inovação e cultura de hustle"
+         ". /frase seguido de um tema foca nele\n"
          "• /thread: 2 threads explicativas (5 a 8 tweets) a partir das matérias dos seus pilares"
          ". /thread seguido de um tema foca nele\n"
          "• /atualidades: assuntos do momento no Brasil, para tweetar sobre eles\n"
@@ -385,6 +387,13 @@ def tratar_atualizacao(db, u: dict):
             tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
                text="⏳ Escrevendo 3 tweets do dia a dia" + (f" sobre {tema}" if tema else "") +
                ". Chegam aqui em 2 a 3 minutos.")
+        elif texto.lower().startswith("/frase"):
+            tema = texto.split(maxsplit=1)[1].strip() if len(texto.split(maxsplit=1)) > 1 else ""
+            db.table("bot_estado").upsert({"chave": f"pedido_frase:{msg['message_id']}", "valor": tema}).execute()
+            disparar("respostas.yml")
+            tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
+               text="⏳ Escrevendo 5 frases de impacto" + (f" sobre {tema}" if tema else "") +
+               ". Chegam aqui em 2 a 3 minutos.")
         elif texto.lower().startswith("/temas"):
             import temas
             partes = texto.split()[1:]
@@ -491,6 +500,7 @@ def enviar_pendentes(db):
 MENU = [
     ("viral", "3 comentários sobre notícias do dia. /viral tema foca num assunto"),
     ("post", "Ranking das 10 melhores matérias para post. /post tema foca num assunto"),
+    ("frase", "5 frases de impacto curtas. /frase tema foca num assunto"),
     ("thread", "2 threads explicativas de 5 a 8 tweets. /thread tema foca num assunto"),
     ("temas", "Ver e ajustar os pesos dos pilares"),
     ("investidor", "3 rascunhos das matérias mais quentes agora"),
