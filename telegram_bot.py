@@ -183,18 +183,14 @@ AVISO_PEDIDO = "⏳ Recebi o link. As 3 opções de resposta chegam aqui em algu
 AJUDA = ("Comandos:\n"
          "• /post: ranking das 10 melhores matérias para post, com nota e pilar. Toque no número e eu escrevo"
          ". /post seguido de um tema foca nele\n"
-         "• /temas: mostra os pilares e os pesos. /temas cripto 30 muda um peso; /temas padrao volta ao temas.json\n"
-         "• /gerar: gera rascunhos agora, seguindo os pesos dos pilares\n"
-         "• /investidor: 3 rascunhos das matérias mais quentes agora\n"
          "• /viral: 3 comentários seus sobre notícias do dia (política, geopolítica, mercado, inovação)"
          ". /viral seguido de um tema foca nele\n"
          "• /frase: 5 frases de impacto curtas sobre vida, empreendedorismo, inovação e cultura de hustle"
          ". /frase seguido de um tema foca nele\n"
+         "• /hottake: 5 hot takes curtos em inglês, no mesmo estilo do /frase. /hottake seguido de um tema foca nele\n"
          "• /thread: 2 threads explicativas (5 a 8 tweets) a partir das matérias dos seus pilares"
          ". /thread seguido de um tema foca nele\n"
          "• /atualidades: assuntos do momento no Brasil, para tweetar sobre eles\n"
-         "• /respostas: abre seu feed no X; mande o link do post que quer responder\n"
-         "• /seguir: 5 contas para seguir, com chance de seguirem de volta.\n"
          "• Escreva o que quer tweetar (ex.: \"tweet sobre o hack do Mercado Bitcoin e a confiança nas "
          "exchanges brasileiras\") e eu faço o rascunho\n"
          "• Cole o link de um post do X para receber 3 sugestões de resposta\n"
@@ -363,23 +359,6 @@ def tratar_atualizacao(db, u: dict):
             tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"], text=AVISO_PEDIDO)
         elif texto.lower().startswith("/atualidades"):
             mostrar_atualidades(db)
-        elif texto.lower().startswith("/respostas"):
-            # Sem API (grátis): você escolhe o post no seu feed e manda o link. "/respostas api" usa a busca paga.
-            if "api" in texto.lower().split()[1:]:
-                from respostas import SemCredito, descobrir
-                try:
-                    achou = descobrir(db)
-                except SemCredito:
-                    achou = False
-                    tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Busca paga desligada (modo grátis). Mande só /respostas.")
-                if not achou:
-                    tg("sendMessage", chat_id=CHAT_ID, text="Nenhum post em alta veio da busca agora.")
-            else:
-                tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
-                   text="Abra seu feed, ache um post que valha responder e toque em compartilhar > copiar link "
-                        "(ou mande direto para cá). As 3 respostas chegam em uns 2 minutos.\n\n"
-                        "Dica: a aba Seguindo mostra só quem você segue, em ordem de horário.",
-                   reply_markup={"inline_keyboard": [[{"text": "📱 Abrir meu feed no X", "url": "https://x.com/home"}]]})
         elif texto.lower().startswith("/viral"):
             tema = texto[len("/viral"):].strip()
             db.table("bot_estado").upsert({"chave": f"pedido_viral:{msg['message_id']}", "valor": tema}).execute()
@@ -394,16 +373,13 @@ def tratar_atualizacao(db, u: dict):
             tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
                text="⏳ Escrevendo 5 frases de impacto" + (f" sobre {tema}" if tema else "") +
                ". Chegam aqui em 2 a 3 minutos.")
-        elif texto.lower().startswith("/temas"):
-            import temas
-            partes = texto.split()[1:]
-            if partes and partes[0].lower() in ("padrao", "padrão"):
-                resposta = temas.padrao(db)
-            elif len(partes) >= 2 and partes[-1].rstrip("%").isdigit():
-                resposta = temas.ajustar(db, " ".join(partes[:-1]), int(partes[-1].rstrip("%")))
-            else:
-                resposta = temas.texto_temas(db)
-            tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"], text=resposta)
+        elif texto.lower().startswith("/hottake"):
+            tema = texto.split(maxsplit=1)[1].strip() if len(texto.split(maxsplit=1)) > 1 else ""
+            db.table("bot_estado").upsert({"chave": f"pedido_hottake:{msg['message_id']}", "valor": tema}).execute()
+            disparar("respostas.yml")
+            tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
+               text="⏳ Escrevendo 5 hot takes em inglês" + (f" sobre {tema}" if tema else "") +
+               ". Chegam aqui em 2 a 3 minutos.")
         elif texto.lower().startswith("/post"):
             tema = texto[len("/post"):].strip()
             db.table("bot_estado").upsert({"chave": f"pedido_post:{msg['message_id']}", "valor": tema}).execute()
@@ -418,34 +394,6 @@ def tratar_atualizacao(db, u: dict):
             tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
                text="⏳ Lendo as matérias dos últimos dias e montando 2 threads" +
                (f" sobre {tema}" if tema else "") + ". Chegam aqui em 3 a 5 minutos.")
-        elif texto.lower().startswith("/seguir"):
-            from seguir import buscar, sugerir
-            if "buscar" in texto.lower():
-                from respostas import SemCredito
-                try:
-                    novas = buscar(db)
-                except SemCredito:
-                    tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Essa busca usa a API paga do X, e o bot está no modo grátis. "
-                       "As sugestões vêm dos autores dos posts que você responde.")
-                    return
-                tg("sendMessage", chat_id=CHAT_ID, text=f"🔎 {novas} contas novas na lista.")
-            texto_seguir, teclado = sugerir(db)
-            extra = {"reply_markup": teclado} if teclado else {}
-            tg("sendMessage", chat_id=CHAT_ID, text=texto_seguir, disable_web_page_preview=True, **extra)
-        elif texto.lower().startswith("/investidor"):
-            agora = datetime.now(timezone.utc).isoformat()
-            db.table("bot_estado").upsert([{"chave": "gerar:pedido", "valor": agora},
-                                           {"chave": "gerar:quantos", "valor": "3"}]).execute()
-            disparar("coletar-gerar.yml")
-            tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
-               text="🔥 Procurando as matérias mais quentes agora, seguindo os pesos dos pilares. Até 3 rascunhos chegam em alguns minutos.")
-        elif texto.lower().startswith("/gerar"):
-            # Pedido seu: gera mesmo fora do horário e acima do limite diário.
-            db.table("bot_estado").upsert({"chave": "gerar:pedido",
-                                           "valor": datetime.now(timezone.utc).isoformat()}).execute()
-            disparar("coletar-gerar.yml")
-            tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
-               text="⏳ Buscando notícias. Os rascunhos novos chegam em alguns minutos.")
         elif len(texto) >= 15 and not texto.startswith("/"):
             db.table("bot_estado").upsert({"chave": f"pedido_tweet:{msg['message_id']}", "valor": texto}).execute()
             disparar("respostas.yml")
@@ -501,13 +449,9 @@ MENU = [
     ("viral", "3 comentários sobre notícias do dia. /viral tema foca num assunto"),
     ("post", "Ranking das 10 melhores matérias para post. /post tema foca num assunto"),
     ("frase", "5 frases de impacto curtas. /frase tema foca num assunto"),
+    ("hottake", "5 hot takes curtos em inglês. /hottake tema foca num assunto"),
     ("thread", "2 threads explicativas de 5 a 8 tweets. /thread tema foca num assunto"),
-    ("temas", "Ver e ajustar os pesos dos pilares"),
-    ("investidor", "3 rascunhos das matérias mais quentes agora"),
-    ("gerar", "Gera rascunhos agora, seguindo os pesos dos pilares"),
     ("atualidades", "Assuntos do momento no Brasil"),
-    ("respostas", "Abrir meu feed para escolher o que responder"),
-    ("seguir", "5 contas para seguir, com chance de seguirem de volta"),
 ]
 
 

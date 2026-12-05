@@ -322,7 +322,8 @@ def sistema_viral() -> str:
         "- Never invent facts, numbers, quotes or events. Use only what the headlines say. Never put words "
         "in a real person's mouth.\n"
         "- No links, no hashtags, no decorative emoji.\n"
-        "- Never use hyphens as punctuation and never the 'não é X, é Y' construction or its variations.\n"
+        "- Never use hyphens or dashes as punctuation and never the 'não é X, é Y' / 'it's not X, it's Y' "
+        "construction or its variations.\n"
         "- Crypto at most once in a while (the account already posts crypto news).\n"
         "- Never joke about deaths, victims, disasters, illness or suffering.\n"
         "- Write like he types: standard capitalization, light punctuation (no final period, no em dash, "
@@ -363,19 +364,23 @@ def gerar_virais(db, conversa: str, tema: str = "", quantos: int = 3) -> list[in
     return ids
 
 
-def sistema_frases() -> str:
+def sistema_frases(ingles: bool = False) -> str:
     return (
         "You write short standalone quotes for the personal X account described below. Read who he is and how he sounds.\n\n"
         f"<reference>\n{REFERENCIA_VIRAL.read_text(encoding='utf-8')}\n</reference>\n\n"
         "What to write: original one-liners about life, entrepreneurship, innovation, work and hustle culture, "
         "the kind people screenshot and repost. Each one stands alone, with no news, no context and no link.\n"
         "Rules:\n"
-        "- Brazilian Portuguese, at most 140 characters, most under 100. One or two short lines.\n"
-        "- Original. Never quote or paraphrase a famous person and never attribute the line to anyone.\n"
+        + ("- Natural American English, the way a sharp founder or tech journalist writes on X, never a translation "
+           "from Portuguese. At most 140 characters, most under 100. One or two short lines.\n"
+           "- Hot takes: a bold, slightly contrarian opinion people want to argue with or agree loudly, still smart.\n"
+           if ingles else "- Brazilian Portuguese, at most 140 characters, most under 100. One or two short lines.\n")
+        + "- Original. Never quote or paraphrase a famous person and never attribute the line to anyone.\n"
         "- A real point of view from someone who built companies and saw the market from the inside: a "
         "contrast, a tension or an uncomfortable truth. Hustle culture can be praised or questioned, with nuance.\n"
         "- Concrete words over abstractions. No motivational clichés ('acredite nos seus sonhos', 'nunca desista', "
-        "'o sucesso é uma jornada'), no coach tone, no lecture.\n"
+        "'o sucesso é uma jornada', 'follow your dreams', 'never give up', 'success is a journey'), no coach tone, "
+        "no lecture.\n"
         "- No hashtags, no emoji, no quotation marks around the line.\n"
         "- Never use hyphens as punctuation and never the 'não é X, é Y' construction or its variations.\n"
         "- Standard capitalization, no final period.\n"
@@ -383,9 +388,11 @@ def sistema_frases() -> str:
     )
 
 
-def gerar_frases(db, tema: str = "", quantas: int = 5) -> list[int]:
-    """Frases de impacto curtas (vida, empreendedorismo, inovação, hustle). Devolve os ids dos rascunhos."""
-    ja = [r["texto"] for r in db.table("rascunhos").select("texto").like("link", "frase:%")
+def gerar_frases(db, tema: str = "", quantas: int = 5, ingles: bool = False) -> list[int]:
+    """Frases de impacto curtas (vida, empreendedorismo, inovação, hustle). Devolve os ids dos rascunhos.
+    ingles=True é o /hottake: o mesmo formato, em inglês."""
+    prefixo = "hottake" if ingles else "frase"
+    ja = [r["texto"] for r in db.table("rascunhos").select("texto").like("link", f"{prefixo}:%")
           .order("id", desc=True).limit(40).execute().data]
     pedido = (
         (f"Theme requested by the account owner: \"{tema}\". All lines must be about it.\n\n" if tema else
@@ -393,7 +400,7 @@ def gerar_frases(db, tema: str = "", quantas: int = 5) -> list[int]:
         "Lines already written, do not repeat or rephrase them:\n" + ("\n".join(f"- {t}" for t in ja) or "(none)") +
         f"\n\nWrite {quantas} lines, each with a different idea."
     )
-    saida = claude_json(pedido, sistema_frases(), SCHEMA_VIRAIS) or {}
+    saida = claude_json(pedido, sistema_frases(ingles), SCHEMA_VIRAIS) or {}
     ids = []
     for t in saida.get("tweets", [])[:quantas]:
         from respostas import casual
@@ -401,7 +408,7 @@ def gerar_frases(db, tema: str = "", quantas: int = 5) -> list[int]:
         if not texto or len(texto) > 160:
             continue
         linha = db.table("rascunhos").insert({
-            "texto": texto, "link": f"frase: {t['tema']}", "status": "pendente",
+            "texto": texto, "link": f"{prefixo}: {t['tema']}", "status": "pendente",
             "midia_tipo": None, "midia_urls": None,
         }).execute().data
         if linha:

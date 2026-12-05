@@ -521,18 +521,20 @@ def atender_frases(db):
     from gerador import gerar_frases
     from telegram_bot import enviar_pendentes
 
-    for p in db.table("bot_estado").select("*").like("chave", "pedido_frase:%").execute().data:
-        db.table("bot_estado").delete().eq("chave", p["chave"]).execute()
-        try:
-            ids = gerar_frases(db, p["valor"].strip())
-        except Exception as e:
-            tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Falha ao escrever as frases: {e}")
-            continue
-        if ids:
-            tg("sendMessage", chat_id=CHAT_ID, text=f"✅ {len(ids)} frases de impacto 👇")
-            enviar_pendentes(db)
-        else:
-            tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Não saiu nenhuma frase boa. Mande /frase de novo.")
+    for chave, ingles, nome, comando in (("pedido_frase:%", False, "frases de impacto", "/frase"),
+                                         ("pedido_hottake:%", True, "hot takes em inglês", "/hottake")):
+        for p in db.table("bot_estado").select("*").like("chave", chave).execute().data:
+            db.table("bot_estado").delete().eq("chave", p["chave"]).execute()
+            try:
+                ids = gerar_frases(db, p["valor"].strip(), ingles=ingles)
+            except Exception as e:
+                tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Falha ao escrever os {nome}: {e}")
+                continue
+            if ids:
+                tg("sendMessage", chat_id=CHAT_ID, text=f"✅ {len(ids)} {nome} 👇")
+                enviar_pendentes(db)
+            else:
+                tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Não saiu nada bom. Mande {comando} de novo.")
 
 
 def atender_posts(db):
@@ -663,6 +665,7 @@ def main():
                    db.table("bot_estado").select("chave").like("chave", "pedido_a%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_viral:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_frase:%").execute().data or
+                   db.table("bot_estado").select("chave").like("chave", "pedido_hottake:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_thread:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_post:%").execute().data or
                    db.table("bot_estado").select("chave").like("chave", "pedido_rank:%").execute().data)
