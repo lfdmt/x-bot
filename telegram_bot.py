@@ -187,7 +187,7 @@ AJUDA = ("Comandos:\n"
          ". /viral seguido de um tema foca nele\n"
          "• /frase: 5 frases de impacto curtas sobre vida, empreendedorismo, inovação e cultura de hustle"
          ". /frase seguido de um tema foca nele\n"
-         "• /hottake: 5 hot takes curtos em inglês, no mesmo estilo do /frase. /hottake seguido de um tema foca nele\n"
+         "• /hottake: 5 frases curtas em inglês, em minúsculas, sobre a vida em SF e NY, café, dia a dia e IA. /hottake seguido de um tema foca nele\n"
          "• /thread: 2 threads explicativas (5 a 8 tweets) a partir das matérias dos seus pilares"
          ". /thread seguido de um tema foca nele\n"
          "• /atualidades: assuntos do momento no Brasil, para tweetar sobre eles\n"
@@ -449,7 +449,7 @@ MENU = [
     ("viral", "3 comentários sobre notícias do dia. /viral tema foca num assunto"),
     ("post", "Ranking das 10 melhores matérias para post. /post tema foca num assunto"),
     ("frase", "5 frases de impacto curtas. /frase tema foca num assunto"),
-    ("hottake", "5 hot takes curtos em inglês. /hottake tema foca num assunto"),
+    ("hottake", "5 frases em inglês: SF, NY, café, dia a dia, IA. /hottake tema foca num assunto"),
     ("thread", "2 threads explicativas de 5 a 8 tweets. /thread tema foca num assunto"),
     ("atualidades", "Assuntos do momento no Brasil"),
 ]

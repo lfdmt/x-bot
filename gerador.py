@@ -365,26 +365,54 @@ def gerar_virais(db, conversa: str, tema: str = "", quantos: int = 3) -> list[in
 
 
 def sistema_frases(ingles: bool = False) -> str:
+    if ingles:
+        return sistema_hottake()
     return (
         "You write short standalone quotes for the personal X account described below. Read who he is and how he sounds.\n\n"
         f"<reference>\n{REFERENCIA_VIRAL.read_text(encoding='utf-8')}\n</reference>\n\n"
         "What to write: original one-liners about life, entrepreneurship, innovation, work and hustle culture, "
         "the kind people screenshot and repost. Each one stands alone, with no news, no context and no link.\n"
         "Rules:\n"
-        + ("- Natural American English, the way a sharp founder or tech journalist writes on X, never a translation "
-           "from Portuguese. At most 140 characters, most under 100. One or two short lines.\n"
-           "- Hot takes: a bold, slightly contrarian opinion people want to argue with or agree loudly, still smart.\n"
-           if ingles else "- Brazilian Portuguese, at most 140 characters, most under 100. One or two short lines.\n")
-        + "- Original. Never quote or paraphrase a famous person and never attribute the line to anyone.\n"
+        "- Brazilian Portuguese, at most 140 characters, most under 100. One or two short lines.\n"
+        "- Original. Never quote or paraphrase a famous person and never attribute the line to anyone.\n"
         "- A real point of view from someone who built companies and saw the market from the inside: a "
         "contrast, a tension or an uncomfortable truth. Hustle culture can be praised or questioned, with nuance.\n"
         "- Concrete words over abstractions. No motivational clichés ('acredite nos seus sonhos', 'nunca desista', "
-        "'o sucesso é uma jornada', 'follow your dreams', 'never give up', 'success is a journey'), no coach tone, "
-        "no lecture.\n"
+        "'o sucesso é uma jornada'), no coach tone, no lecture.\n"
         "- No hashtags, no emoji, no quotation marks around the line.\n"
         "- Never use hyphens as punctuation and never the 'não é X, é Y' construction or its variations.\n"
         "- Standard capitalization, no final period.\n"
         "- tema is a 1 to 2 word label in Portuguese (e.g. 'Vida', 'Empreender', 'Inovação', 'Hustle')."
+    )
+
+
+def sistema_hottake() -> str:
+    """/hottake: frases curtas em inglês, do dia a dia em SF e NY, tudo em minúsculas."""
+    return (
+        "You write short standalone posts in English for the personal X account described below. Read who he is "
+        "and how he sounds.\n\n"
+        f"<reference>\n{REFERENCIA_VIRAL.read_text(encoding='utf-8')}\n</reference>\n\n"
+        "What to write: real, everyday hot takes and observations, like someone typing on his phone between "
+        "meetings. Each one stands alone, with no news, no context and no link.\n"
+        "Themes, mixed:\n"
+        "- san francisco life: coffee shops, the fog, walking everywhere, waymos, founders pitching at the next "
+        "table, rent, hills, burritos, the vibe of the city, small natural moments.\n"
+        "- new york life: the pace, the subway, bodegas, the energy, people, weather, how it compares with sf.\n"
+        "- ai in daily life, said naturally and casually, never as a lecture or a market take. e.g. running out of "
+        "claude tokens in the middle of something, talking to ai more than to people some days, a coffee order "
+        "that sounds like a prompt.\n"
+        "- work, startups and building, but from small real moments, not big theories.\n"
+        "Rules:\n"
+        "- Natural American English, the way people actually post on X, never a translation from Portuguese. "
+        "At most 140 characters, most under 100. One or two short lines.\n"
+        "- Concrete and specific: a real place, object or moment. Light humor is welcome. A slightly opinionated "
+        "take people want to reply to, never mean and never political.\n"
+        "- Original. Never quote a famous person. No motivational clichés, no coach tone, no lecture, no "
+        "'hot take:' label.\n"
+        "- All lowercase, including names and the first letter. No final period.\n"
+        "- No hashtags, no emoji, no quotation marks around the line.\n"
+        "- Never use hyphens or dashes as punctuation and never the 'it's not x, it's y' construction.\n"
+        "- tema is a 1 to 2 word label in Portuguese (e.g. 'SF', 'NY', 'Café', 'IA', 'Trabalho')."
     )
 
 
@@ -396,7 +424,9 @@ def gerar_frases(db, tema: str = "", quantas: int = 5, ingles: bool = False) -> 
           .order("id", desc=True).limit(40).execute().data]
     pedido = (
         (f"Theme requested by the account owner: \"{tema}\". All lines must be about it.\n\n" if tema else
-         "Mix the themes: life, entrepreneurship, innovation and hustle culture, one line per idea.\n\n") +
+         ("Mix the themes: sf life, new york life, coffee and everyday moments, ai in daily life, work. "
+          "One line per idea.\n\n" if ingles else
+          "Mix the themes: life, entrepreneurship, innovation and hustle culture, one line per idea.\n\n")) +
         "Lines already written, do not repeat or rephrase them:\n" + ("\n".join(f"- {t}" for t in ja) or "(none)") +
         f"\n\nWrite {quantas} lines, each with a different idea."
     )
@@ -405,6 +435,8 @@ def gerar_frases(db, tema: str = "", quantas: int = 5, ingles: bool = False) -> 
     for t in saida.get("tweets", [])[:quantas]:
         from respostas import casual
         texto = casual(t["tweet"].strip().strip('"“”'))
+        if ingles:
+            texto = texto.lower()
         if not texto or len(texto) > 160:
             continue
         linha = db.table("rascunhos").insert({
