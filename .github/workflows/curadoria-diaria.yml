@@ -1,0 +1,23 @@
+name: Curadoria diária do camp1-newsletter
+
+# Todo dia às 7h de Brasília pede a curadoria nova (ranking PT e EN) da aba Post do
+# camp1-newsletter.vercel.app. A rota coleta os feeds e dispara o camp1.yml, que roda o Claude.
+on:
+  schedule:
+    - cron: "0 10 * * *"   # 7h de Brasília (UTC-3)
+  workflow_dispatch:
+
+jobs:
+  curar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          falhou=0
+          for lang in pt en; do
+            r=$(curl -s -w ' %{http_code}' -X POST "https://camp1-newsletter.vercel.app/api/linkedin/curate?lang=$lang" --max-time 60)
+            echo "$lang: $r"
+            case "$r" in *" 200") ;; *) falhou=1 ;; esac
+            sleep 20
+          done
+          exit $falhou
