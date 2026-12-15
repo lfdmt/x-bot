@@ -256,7 +256,7 @@ def sistema(ingles: bool = False, viral: bool = False) -> str:
     estilo = "casual Twitter English" if viral else "casual crypto Twitter English"
     idioma = (f"- Always in English, {estilo}.\n" if ingles else
               "- Always in Brazilian Portuguese, whatever the language of the original post.\n")
-    abreviacoes = ("u, ur, rn, imo, tbh, ngl, gonna, kinda, lol" if ingles else
+    abreviacoes = ("rn, imo, tbh, ngl, gonna, kinda, lol (always spell out you and your, never u or ur)" if ingles else
                    "vc, mto, tb, pq, q, pra, tá, msm, td, hj, blz")
     return (
         "You write replies for the personal X account of a communication and reputation specialist and former TV "
@@ -283,8 +283,8 @@ def sistema(ingles: bool = False, viral: bool = False) -> str:
 
 def casual(texto: str) -> str:
     """Garante o tom digitado no celular: sem travessão nem ponto final. A caixa das letras fica como veio."""
-    from gerador import sem_travessao
-    return sem_travessao(texto).rstrip(".")
+    from gerador import sem_travessao, sem_u
+    return sem_u(sem_travessao(texto)).rstrip(".")
 
 
 def ler_post_gratis(tweet_id: str) -> tuple[str, str, bool] | None:

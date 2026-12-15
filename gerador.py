@@ -7,6 +7,7 @@ no GitHub Actions usa o CLAUDE_CODE_OAUTH_TOKEN gerado com `claude setup-token`.
 import json
 import os
 import random
+import re
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -65,6 +66,12 @@ REGRAS_ESCRITA = (
     "- At most one hashtag, and only if it really makes sense (usually none). No decorative emojis.\n"
     "- Tone: direct and opinionated, a journalist who saw the market from inside. No lecture, no hype.\n"
 )
+
+
+def sem_u(texto: str) -> str:
+    """Em inglês, sempre you/your por extenso: troca u e ur soltos."""
+    texto = re.sub(r"\b([Uu])r\b", lambda m: "Your" if m.group(1) == "U" else "your", texto)
+    return re.sub(r"\b([Uu])\b", lambda m: "You" if m.group(1) == "U" else "you", texto)
 
 
 def sem_travessao(texto: str) -> str:
@@ -410,6 +417,7 @@ def sistema_hottake() -> str:
         "- Original. Never quote a famous person. No motivational clichés, no coach tone, no lecture, no "
         "'hot take:' label.\n"
         "- All lowercase, including names and the first letter. No final period.\n"
+        "- Always spell out 'you' and 'your'. Never 'u' or 'ur'.\n"
         "- No hashtags, no emoji, no quotation marks around the line.\n"
         "- Never use hyphens or dashes as punctuation and never the 'it's not x, it's y' construction.\n"
         "- tema is a 1 to 2 word label in Portuguese (e.g. 'SF', 'NY', 'Café', 'IA', 'Trabalho')."
@@ -457,7 +465,7 @@ def sistema_revisao() -> str:
         "- Keep his idea, his point of view and every fact he wrote. Never add numbers, names or events he did "
         "not write.\n"
         "- Fix spelling, accents, grammar and typos.\n"
-        "- Same language as his text.\n"
+        "- Same language as his text. In English, always spell out 'you' and 'your', never 'u' or 'ur'.\n"
         f"- At most {LIMITE_TWEET} characters each, most under 220. Cut filler words; the punchline goes at the end.\n"
         "- Standard capitalization. Light punctuation: no em dash, no semicolon, no hashtags, at most one emoji.\n"
         "- Sound like a real person typing on the phone, never like an AI. Avoid 'não é X, é Y', 'isso mostra "
@@ -477,7 +485,7 @@ def gerar_revisao(db, texto: str) -> list[int]:
     saida = claude_json(pedido, sistema_revisao(), SCHEMA_VIRAIS) or {}
     ids = []
     for t in saida.get("tweets", [])[:3]:
-        versao = sem_travessao(t["tweet"].strip().strip('"“”'))
+        versao = sem_u(sem_travessao(t["tweet"].strip().strip('"“”')))
         if not versao or len(versao) > LIMITE_TWEET:
             continue
         linha = db.table("rascunhos").insert({
