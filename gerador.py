@@ -448,6 +448,47 @@ def gerar_frases(db, tema: str = "", quantas: int = 5, ingles: bool = False) -> 
     return ids
 
 
+def sistema_revisao() -> str:
+    return (
+        "You edit posts for the personal X account described below. Read who he is and how he sounds.\n\n"
+        f"<reference>\n{REFERENCIA_VIRAL.read_text(encoding='utf-8')}\n</reference>\n\n"
+        "He sends a text he wrote himself. Your job is to edit HIS text, not to write a new post.\n"
+        "Rules:\n"
+        "- Keep his idea, his point of view and every fact he wrote. Never add numbers, names or events he did "
+        "not write.\n"
+        "- Fix spelling, accents, grammar and typos.\n"
+        "- Same language as his text.\n"
+        f"- At most {LIMITE_TWEET} characters each, most under 220. Cut filler words; the punchline goes at the end.\n"
+        "- Standard capitalization. Light punctuation: no em dash, no semicolon, no hashtags, at most one emoji.\n"
+        "- Sound like a real person typing on the phone, never like an AI. Avoid 'não é X, é Y', 'isso mostra "
+        "que', 'vale lembrar', lists of three and polished parallel sentences.\n"
+        "- Acid is aimed at the situation and at the powerful, never at victims, voters, a people or a religion. "
+        "No insults, no slurs, no jokes about deaths, disasters or illness.\n\n"
+        "Write exactly 3 versions, in this order, with tema set to the label:\n"
+        "  1. 'Revisado': his text with spelling fixed and tightened, sharper wording, same tone.\n"
+        "  2. 'Ácido': same idea with dry, cutting irony, the kind of line people quote.\n"
+        "  3. 'Engraçado': same idea with humor, an absurd comparison or a relatable twist. Clever, not silly."
+    )
+
+
+def gerar_revisao(db, texto: str) -> list[int]:
+    """Texto escrito por você: corrige a ortografia e devolve 3 versões (revisado, ácido, engraçado)."""
+    pedido = f"His text:\n\"\"\"\n{texto}\n\"\"\"\n\nWrite the 3 versions."
+    saida = claude_json(pedido, sistema_revisao(), SCHEMA_VIRAIS) or {}
+    ids = []
+    for t in saida.get("tweets", [])[:3]:
+        versao = sem_travessao(t["tweet"].strip().strip('"“”'))
+        if not versao or len(versao) > LIMITE_TWEET:
+            continue
+        linha = db.table("rascunhos").insert({
+            "texto": versao, "link": f"revisão: {t['tema']}", "status": "pendente",
+            "midia_tipo": None, "midia_urls": None,
+        }).execute().data
+        if linha:
+            ids.append(linha[0]["id"])
+    return ids
+
+
 SCHEMA_THREADS = {
     "type": "object",
     "properties": {

@@ -191,8 +191,8 @@ AJUDA = ("Comandos:\n"
          "• /thread: 2 threads explicativas (5 a 8 tweets) a partir das matérias dos seus pilares"
          ". /thread seguido de um tema foca nele\n"
          "• /atualidades: assuntos do momento no Brasil, para tweetar sobre eles\n"
-         "• Escreva o que quer tweetar (ex.: \"tweet sobre o hack do Mercado Bitcoin e a confiança nas "
-         "exchanges brasileiras\") e eu faço o rascunho\n"
+         "• Cole um texto seu e eu corrijo a ortografia e devolvo 3 versões: revisado, ácido e engraçado\n"
+         "• Comece com \"tweet sobre\" (ex.: \"tweet sobre o hack do Mercado Bitcoin\") e eu escrevo do zero\n"
          "• Cole o link de um post do X para receber 3 sugestões de resposta\n"
          "• Responda a um rascunho com outro texto para trocar o tweet")
 REPOSITORIO = "lfdmt/x-bot"
@@ -256,7 +256,7 @@ def tratar_clique(db, cq: dict):
         confirmar(msg["message_id"], f"⏳ Escrevendo o {i + 1}. O rascunho chega em 2 a 3 minutos.")
         return
     if acao == "outras":
-        from respostas import registrar_pedido
+        from respostas import PEDIDO_DE_POST, registrar_pedido
         tweet_id, _, usuario = rid.partition(":")
         registrar_pedido(db, f"x.com/{usuario}/status/{tweet_id}")
         disparar("respostas.yml")
@@ -352,7 +352,7 @@ def tratar_atualizacao(db, u: dict):
         if msg.get("reply_to_message"):
             tratar_resposta(db, msg)
             return
-        from respostas import registrar_pedido
+        from respostas import PEDIDO_DE_POST, registrar_pedido
         texto = msg["text"].strip()
         if registrar_pedido(db, texto):
             disparar("respostas.yml")
@@ -398,7 +398,8 @@ def tratar_atualizacao(db, u: dict):
             db.table("bot_estado").upsert({"chave": f"pedido_tweet:{msg['message_id']}", "valor": texto}).execute()
             disparar("respostas.yml")
             tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"],
-               text="⏳ Escrevendo. O rascunho chega aqui em alguns minutos.")
+               text="⏳ Escrevendo. O rascunho chega aqui em alguns minutos." if texto.lower().startswith(PEDIDO_DE_POST)
+               else "⏳ Revisando seu texto. Chegam 3 versões (revisado, ácido e engraçado) em 2 a 3 minutos.")
         else:
             tg("sendMessage", chat_id=CHAT_ID, text=AJUDA)
 

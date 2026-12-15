@@ -204,18 +204,29 @@ def atender_assuntos(db):
             tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Falha ao escrever sobre \"{assunto}\": {e}")
 
 
+PEDIDO_DE_POST = ("tweet sobre", "post sobre", "escreve", "escreva", "faz um", "faça um")
+
+
 def atender_pedidos_de_tweet(db):
-    from gerador import gerar_pedido
+    """Texto solto no Telegram. Se for um pedido ("tweet sobre..."), escreve do zero.
+    Se for um texto seu, corrige e devolve 3 versões: revisado, ácido e engraçado."""
+    from gerador import gerar_pedido, gerar_revisao
     from telegram_bot import enviar_pendentes
 
     for p in pedidos_de_tweet(db):
         db.table("bot_estado").delete().eq("chave", p["chave"]).execute()
+        texto = p["valor"].strip()
         try:
-            if not gerar_pedido(db, p["valor"]):
-                tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Não consegui escrever esse sem inventar fatos. "
-                   "Mande mais detalhes (números, nomes, o que aconteceu).")
+            if texto.lower().startswith(PEDIDO_DE_POST):
+                if not gerar_pedido(db, texto):
+                    tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Não consegui escrever esse sem inventar fatos. "
+                       "Mande mais detalhes (números, nomes, o que aconteceu).")
+            elif gerar_revisao(db, texto):
+                tg("sendMessage", chat_id=CHAT_ID, text="✅ Seu texto em 3 versões: revisado, ácido e engraçado 👇")
+            else:
+                tg("sendMessage", chat_id=CHAT_ID, text="⚠️ Não saiu nada bom. Mande o texto de novo.")
         except Exception as e:
-            tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Falha ao gerar o tweet pedido: {e}")
+            tg("sendMessage", chat_id=CHAT_ID, text=f"⚠️ Falha ao revisar o texto: {e}")
     enviar_pendentes(db)
 
 
