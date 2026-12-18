@@ -8,6 +8,7 @@ Para editar: responda (reply) à mensagem do rascunho com o texto novo.
 """
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -71,6 +72,7 @@ def botoes(r: dict) -> dict:
     if x_gratis():  # postar pela API é pago: você posta pelo botão, e o agendar vira lembrete
         return {"inline_keyboard": [
             manual(r),
+            *([b] if (b := buscar_tweet(r)) else []),
             [{"text": "⏰ Lembrar em 30 min", "callback_data": f"em30:{r['id']}"},
              {"text": "🕐 Lembrar no horário bom", "callback_data": f"bom:{r['id']}"}],
             segunda,
@@ -84,9 +86,29 @@ def botoes(r: dict) -> dict:
     ]}
 
 
+def citacao(r: dict) -> str | None:
+    """Link do tweet que o rascunho vai citar (você responde ao rascunho com o link). Fica em bot_estado."""
+    if "citar" not in r:
+        linhas = supabase().table("bot_estado").select("valor").eq("chave", f"citar:{r['id']}").execute().data
+        r["citar"] = linhas[0]["valor"] if linhas else None
+    return r["citar"]
+
+
+def buscar_tweet(r: dict) -> list[dict]:
+    """Busca no X os tweets que compartilharam o link da matéria, os mais relevantes primeiro. Grátis: só abre o X."""
+    link = r.get("link") or ""
+    if not link.startswith("http"):
+        return []
+    return [{"text": "🔎 Achar tweet da notícia", "url": f"https://x.com/search?q={quote(link.split('?')[0])}&f=top"}]
+
+
 def manual(r: dict) -> list[dict]:
-    """Postar à mão, sem a API: abre o X com o texto escrito, copia o texto e marca como postado."""
-    linha = [{"text": "✍️ Abrir no X", "url": f"https://x.com/intent/post?text={quote(r['texto'])}"}]
+    """Postar à mão, sem a API: abre o X com o texto escrito, copia o texto e marca como postado.
+    Com tweet para citar, o X abre o post já citando ele."""
+    citar = citacao(r)
+    extra = f"&url={quote(citar)}" if citar else ""
+    rotulo = "🔁 Citar no X" if citar else "✍️ Abrir no X"
+    linha = [{"text": rotulo, "url": f"https://x.com/intent/post?text={quote(r['texto'])}{extra}"}]
     if len(r["texto"]) <= 256:  # limite do botão de copiar do Telegram
         linha.append({"text": "📋 Copiar", "copy_text": {"text": r["texto"]}})
     linha.append({"text": "✅ Já postei", "callback_data": f"postei:{r['id']}"})
@@ -165,9 +187,13 @@ def agendar_para(db, r: dict, message_id: int, quando: datetime):
 
 def corpo(r: dict) -> str:
     midia = NOMES_MIDIA.get(r.get("midia_tipo")) if r.get("midia_urls") else None
+    citar = citacao(r)
     return (f"📝 Rascunho #{r['id']} ({len(r['texto'])}/280)\n\n{r['texto']}\n\n"
             f"Mídia: {midia or 'nenhuma, sai só o texto'}\n"
-            f"Fonte (só para você conferir, não vai no tweet): {r['link']}")
+            f"Fonte (só para você conferir, não vai no tweet): {r['link']}" +
+            (f"\n🔁 Vai citar: {citar}" if citar else
+             ("\nPara citar o tweet da notícia: toque em 🔎, copie o link do tweet e responda a este rascunho com ele."
+              if str(r.get("link") or "").startswith("http") else "")))
 
 
 def ler_offset(db) -> int:
@@ -194,7 +220,9 @@ AJUDA = ("Comandos:\n"
          "• Cole um texto seu e eu corrijo a ortografia e devolvo 3 versões: revisado, ácido e engraçado\n"
          "• Comece com \"tweet sobre\" (ex.: \"tweet sobre o hack do Mercado Bitcoin\") e eu escrevo do zero\n"
          "• Cole o link de um post do X para receber 3 sugestões de resposta\n"
-         "• Responda a um rascunho com outro texto para trocar o tweet")
+         "• Responda a um rascunho com outro texto para trocar o tweet\n"
+         "• Em rascunho de notícia, toque em 🔎 Achar tweet da notícia e responda ao rascunho com o link do "
+         "tweet: o botão vira Citar no X")
 REPOSITORIO = "lfdmt/x-bot"
 
 
@@ -323,6 +351,15 @@ def tratar_resposta(db, msg: dict):
            text="Esse rascunho não está mais pendente, edição ignorada.")
         return
     texto = msg["text"].strip()
+    achado = re.fullmatch(r"https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/\w+/status/(\d+)\S*", texto)
+    if achado:
+        link = texto.split("?")[0]
+        db.table("bot_estado").upsert({"chave": f"citar:{r['id']}", "valor": link}).execute()
+        r["citar"] = link
+        editar(original, corpo(r), botoes(r))
+        tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=original,
+           text="🔁 Pronto, o botão Citar no X já abre o post citando esse tweet")
+        return
     if texto.lower().strip(" .!") in COMANDOS_POSTAR:
         if dia_cheio(db, datetime.now(timezone.utc)):
             tg("sendMessage", chat_id=CHAT_ID, reply_to_message_id=msg["message_id"], text=AVISO_LIMITE)
