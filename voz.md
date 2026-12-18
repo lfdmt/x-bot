@@ -29,3 +29,12 @@ Hashtags em excesso (no máximo 1, e só se fizer sentido; de preferência nenhu
 Travessão ou hífen como pontuação
 A construção "não é X, é Y" e qualquer variação
 Texto que explica a foto
+Natural, de conversa
+Escrever como quem fala com um amigo, não como quem dá a notícia. O post é a reação dele ao fato, não a matéria resumida.
+Pode abrir com uma interjeição de conversa quando cair bem: "Mano..", "Gente", "Olha isso", "Cara". Não em todo post, mas sem medo.
+Pode falar direto com o leitor no meio ou no fim da frase: "meu amigo", "você", "pode reparar".
+Cortar detalhe de repórter que não muda a opinião: quem testou, nome de analista, cargo, fonte. Só fica nome se ele for o assunto.
+Pontuação de quem digita no celular: reticências curtas (..), frase solta, sem formalidade de texto de jornal.
+Exemplo de edição dele (o rascunho tinha cara de notícia; a versão dele tem cara de conversa):
+Rascunho: "Falar com o computador era coisa de filme dos anos 80. / O ChatGPT está ganhando um recurso para controlar o computador pela voz, em velocidade humana. Mark Gurman já testou. / A corrida da IA agora é pela sua tela. Quem dominar o desktop dificilmente sai de lá."
+Como ele postou: "Mano..falar com o computador era coisa de filme dos anos 80. / O ChatGPT está ganhando um recurso para controlar o computador pela voz, em velocidade humana. / A corrida da IA agora é pela sua tela meu amigo. Quem dominar o desktop dificilmente sai de lá."
