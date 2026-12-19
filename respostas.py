@@ -287,22 +287,48 @@ def casual(texto: str) -> str:
     return sem_u(sem_travessao(texto)).rstrip(".")
 
 
-def ler_post_gratis(tweet_id: str) -> tuple[str, str, bool] | None:
-    """Lê o post pelo endpoint público de embed do X, sem gastar crédito da API.
-    Devolve (usuario, texto, tem_midia, idioma) ou None se não deu. idioma é o código do X (en, pt...)."""
+def ler_post_gratis(tweet_id: str) -> tuple[str, str, bool, str] | None:
+    """Lê o post sem gastar crédito da API. Devolve (usuario, texto, tem_midia, idioma) ou None.
+    1º o embed público do X (cdn.syndication); desde dez/2026 ele costuma dar 403, então cai no
+    fxtwitter (api.fxtwitter.com), leitor público e grátis."""
     try:
+        token = _token_syndication(tweet_id)
         r = requests.get("https://cdn.syndication.twimg.com/tweet-result",
-                         params={"id": tweet_id, "token": "a"}, timeout=15,
+                         params={"id": tweet_id, "token": token}, timeout=15,
                          headers={"User-Agent": "Mozilla/5.0 (x-bot)"})
         d = r.json() if r.ok and r.content else None
     except (requests.RequestException, ValueError):
+        d = None
+    if d and d.get("__typename") == "Tweet":
+        usuario = (d.get("user") or {}).get("screen_name") or ""
+        texto = (d.get("note_tweet") or {}).get("note_tweet_results", {}).get("result", {}).get("text") or d.get("text", "")
+        texto = re.sub(r"https://t\.co/\S+", "", texto).strip()
+        return usuario, texto, bool(d.get("mediaDetails")), d.get("lang") or ""
+    try:
+        r = requests.get(f"https://api.fxtwitter.com/i/status/{tweet_id}", timeout=15,
+                         headers={"User-Agent": "Mozilla/5.0 (x-bot)"})
+        t = (r.json() or {}).get("tweet") if r.ok and r.content else None
+    except (requests.RequestException, ValueError):
         return None
-    if not d or d.get("__typename") != "Tweet":
+    if not t:
         return None
-    usuario = (d.get("user") or {}).get("screen_name") or ""
-    texto = (d.get("note_tweet") or {}).get("note_tweet_results", {}).get("result", {}).get("text") or d.get("text", "")
-    texto = re.sub(r"https://t\.co/\S+", "", texto).strip()
-    return usuario, texto, bool(d.get("mediaDetails")), d.get("lang") or ""
+    texto = re.sub(r"https://t\.co/\S+", "", t.get("text") or "").strip()
+    return (t.get("author") or {}).get("screen_name") or "", texto, bool(t.get("media")), t.get("lang") or ""
+
+
+def _token_syndication(tweet_id: str) -> str:
+    """O mesmo token que o embed do X calcula: (id / 1e15 * pi) em base 36, sem zeros nem ponto."""
+    import math
+    x = int(tweet_id) / 1e15 * math.pi
+    inteiro, frac = int(x), x - int(x)
+    dig = "0123456789abcdefghijklmnopqrstuvwxyz"
+    s = ""
+    while inteiro:
+        inteiro, r = divmod(inteiro, 36); s = dig[r] + s
+    s = (s or "0") + "."
+    for _ in range(11):
+        frac *= 36; d = int(frac); s += dig[d]; frac -= d
+    return re.sub(r"(0+|\.)", "", s)
 
 
 def responder(db, tweet_id: str, autor_link: str):
